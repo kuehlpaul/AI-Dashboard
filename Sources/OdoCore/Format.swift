@@ -3,6 +3,10 @@ import Foundation
 /// Text for the numbers the app shows. `locale` is a parameter so that tests do not
 /// depend on the machine's settings.
 public enum Format {
+    /// English names for weekdays and months, with the region's own conventions (24-hour
+    /// clock, day before month) kept. The interface is English whatever the system language.
+    public static let dateLocale = Locale(identifier: "en_" + (Locale.current.region?.identifier ?? "US"))
+
     public static func cost(_ value: Double, locale: Locale = .current) -> String {
         let digits = value >= 100 ? 0 : 2
         return "$" + value.formatted(.number.precision(.fractionLength(digits)).locale(locale))
@@ -11,9 +15,9 @@ public enum Format {
     public static func tokens(_ value: Int, locale: Locale = .current) -> String {
         let v = Double(value)
         switch v {
-        case 1_000_000_000...: return (v / 1_000_000_000).formatted(.number.precision(.fractionLength(2)).locale(locale)) + " Mrd."
-        case 1_000_000...: return (v / 1_000_000).formatted(.number.precision(.fractionLength(1)).locale(locale)) + " Mio."
-        case 1_000...: return (v / 1_000).formatted(.number.precision(.fractionLength(0)).locale(locale)) + " Tsd."
+        case 1_000_000_000...: return (v / 1_000_000_000).formatted(.number.precision(.fractionLength(2)).locale(locale)) + "B"
+        case 1_000_000...: return (v / 1_000_000).formatted(.number.precision(.fractionLength(1)).locale(locale)) + "M"
+        case 1_000...: return (v / 1_000).formatted(.number.precision(.fractionLength(0)).locale(locale)) + "K"
         default: return "\(value)"
         }
     }
@@ -29,7 +33,7 @@ public enum Format {
     }
 
     public static func percent(_ value: Double) -> String {
-        "\(Int(value.rounded())) %"
+        "\(Int(value.rounded()))%"
     }
 
     /// "claude-opus-5-5" -> "Opus 5.5"
@@ -43,7 +47,7 @@ public enum Format {
 
     public static func ago(_ date: Date, now: Date = Date()) -> String {
         let seconds = now.timeIntervalSince(date)
-        if seconds < 60 { return "gerade eben" }
-        return "vor " + duration(seconds: seconds)
+        if seconds < 60 { return "just now" }
+        return duration(seconds: seconds) + " ago"
     }
 }

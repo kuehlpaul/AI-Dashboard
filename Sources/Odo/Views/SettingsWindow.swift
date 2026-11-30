@@ -11,7 +11,7 @@ enum SettingsWindow {
         if window == nil {
             let created = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
             created.styleMask = [.titled, .closable]
-            created.title = "Odo-Einstellungen"
+            created.title = "Odo Settings"
             created.isReleasedWhenClosed = false
             created.center()
             window = created
@@ -29,7 +29,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Beim Anmelden starten", isOn: Binding(
+                Toggle("Launch at login", isOn: Binding(
                     get: { login.enabled },
                     set: { login.set($0) }
                 ))
@@ -38,10 +38,10 @@ struct SettingsView: View {
                 }
             }
             Section {
-                TextField("Abo-Preis pro Monat ($)", value: $subscriptionPrice, format: .number)
+                TextField("Subscription price per month ($)", value: $subscriptionPrice, format: .number)
                     .multilineTextAlignment(.trailing)
             } footer: {
-                Text("Die Monatsansicht vergleicht den API-Gegenwert mit diesem Betrag. 0 blendet den Vergleich aus.")
+                Text("The month view compares the API equivalent with this amount. 0 hides the comparison.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

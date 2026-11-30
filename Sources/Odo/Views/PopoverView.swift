@@ -1,15 +1,15 @@
 import OdoCore
 import SwiftUI
 
-/// Which stretch of time the summary, the day chart and the model list show.
+/// Which stretch of time the summary, the chart and the model list show.
 enum Period: String, CaseIterable {
     case day, week, month
 
     var label: String {
         switch self {
-        case .day: return "Tag"
-        case .week: return "Woche"
-        case .month: return "Monat"
+        case .day: return "Day"
+        case .week: return "Week"
+        case .month: return "Month"
         }
     }
 }
@@ -22,132 +22,91 @@ enum Palette {
     static let critical = Color.red
 }
 
+enum Layout {
+    static let width: CGFloat = 300
+    /// Where the system's own menu items start their text, so the content lines up with them.
+    static let inset: CGFloat = 16
+    /// How long the model list takes to open or close. The menu's height follows in the same time.
+    static let disclosureDuration: TimeInterval = 0.22
+}
+
+/// The part of the menu above "Settings…". It is shown as one menu item, so the
+/// system draws the window around it: shape, material and margins are the menu's own.
 struct PopoverView: View {
     @ObservedObject var store: UsageStore
     /// Fixes the period regardless of the stored choice, for rendering to an image.
     var periodOverride: Period? = nil
+    /// Fixes the model list open or closed, likewise.
+    var modelsExpandedOverride: Bool? = nil
     @AppStorage("period") private var storedPeriod = Period.week.rawValue
     @AppStorage("subscriptionPrice") private var subscriptionPrice = 200.0
+
     private var period: Period { periodOverride ?? Period(rawValue: storedPeriod) ?? .week }
 
-    /// Moves the period one step; the ends do not wrap around.
-    private func step(_ offset: Int) {
-        let all = Period.allCases
-        guard let index = all.firstIndex(of: period), all.indices.contains(index + offset) else { return }
-        storedPeriod = all[index + offset].rawValue
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                // The limits describe right now, so they stay above the switcher and never change with it.
-                LimitsSection(limits: store.limits, fallback: store.snapshot?.lastFiveHours)
-                Divider()
-                Picker("Zeitraum", selection: Binding(get: { period }, set: { storedPeriod = $0.rawValue })) {
-                    ForEach(Period.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                if let snapshot = store.snapshot {
-                    if !store.logsFound {
-                        NoLogsNotice()
-                    } else {
-                        let month = snapshot.generatedAt.formatted(.dateTime.month(.wide))
-                        switch period {
-                        case .day:
-                            PeriodRow(title: "Heute", summary: snapshot.today, subscriptionPrice: nil)
-                            UsageChart(bars: snapshot.todayHours, period: .day, now: snapshot.generatedAt)
-                            Divider()
-                            ModelList(title: "Modelle heute", summary: snapshot.today)
-                        case .week:
-                            PeriodRow(title: "Diese Woche", summary: snapshot.week, subscriptionPrice: nil)
-                            UsageChart(bars: snapshot.days, period: .week, now: snapshot.generatedAt)
-                            Divider()
-                            ModelList(title: "Modelle diese Woche", summary: snapshot.week)
-                        case .month:
-                            PeriodRow(title: month, summary: snapshot.month, subscriptionPrice: subscriptionPrice > 0 ? subscriptionPrice : nil)
-                            UsageChart(bars: snapshot.monthDays, period: .month, now: snapshot.generatedAt)
-                            Divider()
-                            ModelList(title: "Modelle im \(month)", summary: snapshot.month)
-                        }
-                    }
+        VStack(alignment: .leading, spacing: 10) {
+            // The limits describe right now, so they stay above the switcher and never change with it.
+            LimitsSection(limits: store.limits, fallback: store.snapshot?.lastFiveHours)
+            Divider()
+            Picker("Period", selection: Binding(get: { period }, set: { storedPeriod = $0.rawValue })) {
+                ForEach(Period.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            if let snapshot = store.snapshot {
+                if !store.logsFound {
+                    NoLogsNotice()
                 } else {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text("Lese Claude-Code-Logs …").foregroundStyle(.secondary)
+                    switch period {
+                    case .day:
+                        PeriodHero(title: "Today", summary: snapshot.today, subscriptionPrice: nil) {
+                            UsageChart(bars: snapshot.todayHours, period: .day, now: snapshot.generatedAt)
+                        }
+                        Divider()
+                        ModelList(summary: snapshot.today, expandedOverride: modelsExpandedOverride)
+                    case .week:
+                        PeriodHero(title: "This week", summary: snapshot.week, subscriptionPrice: nil) {
+                            UsageChart(bars: snapshot.days, period: .week, now: snapshot.generatedAt)
+                        }
+                        Divider()
+                        ModelList(summary: snapshot.week, expandedOverride: modelsExpandedOverride)
+                    case .month:
+                        PeriodHero(title: snapshot.generatedAt.formatted(.dateTime.month(.wide).locale(Format.dateLocale)), summary: snapshot.month, subscriptionPrice: subscriptionPrice > 0 ? subscriptionPrice : nil) {
+                            UsageChart(bars: snapshot.monthDays, period: .month, now: snapshot.generatedAt)
+                        }
+                        Divider()
+                        ModelList(summary: snapshot.month, expandedOverride: modelsExpandedOverride)
                     }
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 24)
                 }
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Reading Claude Code logs…").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.vertical, 24)
             }
-            .padding(.horizontal, Layout.inset)
-            .padding(.top, Layout.inset)
-            .padding(.bottom, 10)
-            Divider().padding(.horizontal, Layout.inset)
-            // The commands sit at the bottom as menu items, as in the system's own menu bar
-            // panels. "…" because the first one opens a window.
-            VStack(spacing: 0) {
-                MenuRow(title: "Einstellungen …", shortcut: "⌘,") { SettingsWindow.show() }
-                    .keyboardShortcut(",", modifiers: .command)
-                MenuRow(title: "Odo beenden", shortcut: "⌘Q") { NSApplication.shared.terminate(nil) }
-                    .keyboardShortcut("q", modifiers: .command)
-            }
-            .padding(Layout.menuInset)
         }
-        .frame(width: 320)
-        .background {
-            // Arrow keys switch the period wherever the focus is.
-            Group {
-                Button("") { step(-1) }.keyboardShortcut(.leftArrow, modifiers: [])
-                Button("") { step(1) }.keyboardShortcut(.rightArrow, modifiers: [])
-            }
-            .opacity(0)
-            .accessibilityHidden(true)
-        }
-        .onAppear { store.refresh() }
+        .padding(.horizontal, Layout.inset)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
+        .frame(width: Layout.width)
+        // While the model list opens, the menu item is shorter than its content for a moment.
+        // The content keeps its full height anyway (otherwise the chart and texts would be
+        // squeezed into the smaller space and jump), stays at the top and is cut at the item's edge.
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .clipped()
     }
 }
 
-enum Layout {
-    /// Distance of the content from the window edge.
-    static let inset: CGFloat = 14
-    /// Distance of a menu row's highlight from the window edge. Its text is indented by
-    /// the difference, so it lines up with the content above.
-    static let menuInset: CGFloat = 5
-}
-
-// MARK: - Menu rows
-
-/// A command that looks and behaves like a menu item: full-width highlight under the
-/// pointer, the keyboard shortcut on the right.
-private struct MenuRow: View {
-    let title: String
-    let shortcut: String
-    let action: () -> Void
-    @StateObject private var hover = HoverState()
+/// The small gray line above a group, like a section header in a system menu.
+private struct SectionHeader: View {
+    let text: String
 
     var body: some View {
-        Button(action: action) {
-            HStack {
-                Text(title)
-                Spacer()
-                Text(shortcut).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, Layout.inset - Layout.menuInset)
-            .padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(hover.inside ? 0.1 : 0)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hover.inside = $0 }
-        .accessibilityLabel(title.replacingOccurrences(of: " …", with: ""))
+        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
     }
-}
-
-private final class HoverState: ObservableObject {
-    // An ObservableObject instead of @State: with only the Command Line Tools installed,
-    // the macro plugin behind @State is missing, while @StateObject still compiles.
-    @Published var inside = false
 }
 
 /// Shown instead of numbers when the scanner found no transcript at all. Zeros would
@@ -155,13 +114,12 @@ private final class HoverState: ObservableObject {
 private struct NoLogsNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Keine Claude-Code-Logs gefunden").font(.headline)
+            Text("No Claude Code logs found")
             Text((LogScanner.defaultRoot.path as NSString).abbreviatingWithTildeInPath)
-                .font(.callout.monospaced())
+                .font(.subheadline.monospaced())
                 .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-            Text("Die Zahlen erscheinen, sobald Claude Code hier eine Session protokolliert hat.")
-                .font(.callout)
+            Text("The numbers appear after the first session.")
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -174,43 +132,42 @@ private struct NoLogsNotice: View {
 private struct LimitsSection: View {
     let limits: Limits?
     let fallback: PeriodSummary?
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 9) {
             if let limits {
                 // Claude Code reports limits only while it answers. An old value must look old.
                 let stale = limits.isStale()
-                let age = "Stand: \(Format.ago(limits.updatedAt))"
-                if let window = limits.fiveHour {
-                    LimitBar(title: "5-Stunden-Fenster", window: window, prominent: true, stale: stale, age: age)
-                }
+                let age = "Updated \(Format.ago(limits.updatedAt))"
                 if let window = limits.sevenDay {
-                    LimitBar(title: "Wochenlimit", window: window, prominent: false, stale: stale, age: age)
+                    LimitBar(title: "Weekly limit", window: window, stale: stale, age: age)
                 }
-                Text("\(age) · neu bei jeder Claude-Code-Antwort")
-                    .font(.caption)
-                    // Tertiary text is too faint to read on a light window.
-                    .foregroundStyle(stale || scheme == .light ? HierarchicalShapeStyle.secondary : .tertiary)
+                if let window = limits.fiveHour {
+                    LimitBar(title: "5-hour window", window: window, stale: stale, age: age)
+                }
+                if stale {
+                    Text(age).font(.subheadline).foregroundStyle(.secondary)
+                }
             } else {
-                Text("5-Stunden-Fenster").font(.headline)
-                Text("Claude Code hat noch keinen Limit-Wert geliefert. Er kommt mit der nächsten Antwort in einer Claude-Code-Session.")
-                    .font(.callout)
+                Text("No limit value yet")
+                Text("It arrives with the next answer from Claude Code.")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let fallback {
-                    Text("Letzte 5 Stunden lokal: \(Format.cost(fallback.cost)) · \(Format.tokens(fallback.tokens.total)) Tokens")
-                        .font(.callout)
+                    Text("Last 5 hours: \(Format.cost(fallback.cost)) · \(Format.tokens(fallback.tokens.total)) tokens")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
             }
         }
     }
 }
 
+/// Name and reset on the left, the percentage on the right, the bar below.
 private struct LimitBar: View {
     let title: String
     let window: Limits.Window
-    let prominent: Bool
     let stale: Bool
     let age: String
     @Environment(\.colorScheme) private var scheme
@@ -226,79 +183,115 @@ private struct LimitBar: View {
 
     private var resetText: String {
         let seconds = window.resetsAt.timeIntervalSinceNow
-        if seconds <= 0 { return "zurückgesetzt" }
-        if seconds < 24 * 3600 { return "Reset in " + Format.duration(seconds: seconds) }
-        return "Reset " + window.resetsAt.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+        if seconds <= 0 { return "reset" }
+        if seconds < 24 * 3600 { return "resets in " + Format.duration(seconds: seconds) }
+        return "resets " + window.resetsAt.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(Format.dateLocale))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(prominent ? .headline : .callout)
-                Spacer()
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(title)
+                Text(resetText).font(.subheadline).foregroundStyle(.secondary)
+                Spacer(minLength: 4)
                 Text(Format.percent(window.usedPercentage))
-                    .font(prominent ? .title2.weight(.semibold) : .callout.weight(.medium))
+                    .fontWeight(.semibold)
                     .monospacedDigit()
                     .foregroundStyle(stale ? .secondary : .primary)
             }
+            .lineLimit(1)
             // Drawn here in the shape of the system's progress bar. The system one turns gray
             // whenever its window is not the key window, and the color carries meaning here.
             Capsule()
-                .fill(Color.primary.opacity(scheme == .light ? 0.12 : 0.14))
+                .fill(Color.primary.opacity(scheme == .light ? 0.12 : 0.16))
                 .overlay(alignment: .leading) {
                     GeometryReader { geo in
                         Capsule().fill(tint)
                             .frame(width: max(geo.size.height, geo.size.width * min(max(window.usedPercentage, 0), 100) / 100))
                     }
                 }
-                .frame(height: prominent ? 6 : 4)
-            Text(resetText).font(.caption).foregroundStyle(.secondary)
+                .frame(height: 5)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue("\(Int(window.usedPercentage.rounded())) Prozent, \(resetText)" + (stale ? ", \(age)" : ""))
+        .accessibilityValue("\(Int(window.usedPercentage.rounded())) percent, \(resetText)" + (stale ? ", \(age)" : ""))
     }
 }
 
 // MARK: - Periods
 
-/// Title on the left, the period's API-equivalent as the one big number on the right,
-/// the same pattern as a limit bar. Everything else is a secondary line below.
-private struct PeriodRow: View {
+/// The period's API-equivalent as the one big number, the chart below
+/// it, and under that the rest as gray tiles: a big value with a small label each.
+private struct PeriodHero<Chart: View>: View {
     let title: String
     let summary: PeriodSummary
     /// Set in the month view only: the monthly price the total is compared with.
     let subscriptionPrice: Double?
+    /// Sits between the big number and the tiles.
+    @ViewBuilder let chart: Chart
+
+    private var metrics: [(value: String, label: String)] {
+        var items: [(String, String)] = []
+        if let subscriptionPrice {
+            items.append(("\((summary.cost / subscriptionPrice).formatted(.number.precision(.fractionLength(1))))×", "Plan"))
+        }
+        items.append((Format.tokens(summary.tokens.total), "Tokens"))
+        items.append((Self.compact(ms: summary.runtimeMs), "Runtime"))
+        return items
+    }
+
+    /// "92h 51m" instead of "92 h 51 min": a month of runtime still fits a tile at full size.
+    private static func compact(ms: Double) -> String {
+        let minutes = Int((max(0, ms) / 60_000).rounded())
+        return minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(minutes % 60)m"
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline)
-                Spacer()
-                Text(Format.cost(summary.cost))
-                    .font(.title2.weight(.semibold))
-                    .monospacedDigit()
-                    .help("Was diese Nutzung zum API-Listenpreis gekostet hätte. Du zahlst dein Abo, nicht diesen Betrag.")
-            }
-            if let subscriptionPrice {
-                let factor = summary.cost / subscriptionPrice
-                Text("\(factor.formatted(.number.precision(.fractionLength(1))))× dein Abo (\(Format.cost(subscriptionPrice)) pro Monat)")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Text("zum API-Preis · \(Format.tokens(summary.tokens.total)) Tokens · \(Format.duration(ms: summary.runtimeMs)) Laufzeit")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                .help("Laufzeit: Zeit, in der Claude Code in der Haupt-Session gearbeitet hat.")
-            if summary.subagentMs >= 60_000 {
-                Text("zusätzlich \(Format.duration(ms: summary.subagentMs)) Subagents (parallel)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .help("Subagents laufen parallel zur Haupt-Session und zählen deshalb getrennt.")
+        VStack(alignment: .leading, spacing: 8) {
+            // No visible header: the switcher above already names the period. VoiceOver
+            // still hears what the number is.
+            Text(Format.cost(summary.cost))
+                .font(.largeTitle.weight(.semibold))
+                .monospacedDigit()
+                // A little more room below the switcher than the menu's usual spacing.
+                .padding(.top, 6)
+                .accessibilityLabel("\(title), API equivalent")
+                .accessibilityValue(Format.cost(summary.cost))
+            chart
+            HStack(spacing: 6) {
+                ForEach(metrics, id: \.label) { metric in
+                    MetricTile(value: metric.value, label: metric.label)
+                }
             }
         }
+    }
+}
+
+/// One number in a gray box, its meaning in small gray type below it.
+private struct MetricTile: View {
+    let value: String
+    let label: String
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value)
+                .font(.title3.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(scheme == .light ? 0.07 : 0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
     }
 }
 
@@ -327,19 +320,19 @@ private struct UsageChart: View {
         switch period {
         case .day:
             let hour = Calendar.current.component(.hour, from: date)
-            return hour % 6 == 0 ? "\(hour) Uhr" : ""
+            return hour % 6 == 0 ? "\(hour):00" : ""
         case .week:
-            return date.formatted(.dateTime.weekday(.short))
+            return date.formatted(.dateTime.weekday(.short).locale(Format.dateLocale))
         case .month:
             let day = Calendar.current.component(.day, from: date)
-            return day % 7 == 1 ? "\(day)." : ""
+            return day % 7 == 1 ? "\(day)" : ""
         }
     }
 
     private func name(_ date: Date) -> String {
-        if period != .day { return date.formatted(.dateTime.weekday(.wide).day().month()) }
+        if period != .day { return date.formatted(.dateTime.weekday(.wide).day().month().locale(Format.dateLocale)) }
         let hour = Calendar.current.component(.hour, from: date)
-        return "\(hour)–\(hour + 1) Uhr"
+        return "\(hour):00–\(hour + 1):00"
     }
 
     private func isCurrent(_ bar: DaySummary) -> Bool {
@@ -349,11 +342,11 @@ private struct UsageChart: View {
     /// One sentence for VoiceOver instead of up to 31 silent rectangles.
     private var spoken: String {
         guard let peak = bars.max(by: { $0.summary.cost < $1.summary.cost }), peak.summary.cost > 0 else {
-            return "Keine Nutzung im Zeitraum."
+            return "No usage in this period."
         }
-        var text = "Höchster Wert \(name(peak.date)): \(Format.cost(peak.summary.cost))."
+        var text = "Peak \(name(peak.date)): \(Format.cost(peak.summary.cost))."
         if let current = bars.first(where: isCurrent) {
-            text += " \(period == .day ? "Aktuelle Stunde" : "Heute"): \(Format.cost(current.summary.cost))."
+            text += " \(period == .day ? "Current hour" : "Today"): \(Format.cost(current.summary.cost))."
         }
         return text
     }
@@ -387,7 +380,6 @@ private struct UsageChart: View {
                                     .fixedSize()
                             }
                     }
-                    .help("\(name(bar.date)): \(Format.cost(bar.summary.cost)) · \(Format.tokens(bar.summary.tokens.total)) Tokens · \(Format.duration(ms: bar.summary.runtimeMs))")
                 }
             }
             // Exactly as tall as the tallest bar plus its label, so the line sits on that bar's top.
@@ -401,38 +393,79 @@ private struct UsageChart: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Verlauf")
+        .accessibilityLabel("History")
         .accessibilityValue(spoken)
     }
 }
 
+/// The breakdown by model, folded away behind its header. Closed, the header names the
+/// most expensive model, which is the answer most of the time.
 private struct ModelList: View {
-    let title: String
     let summary: PeriodSummary
+    /// Fixes the state regardless of the stored choice, for rendering to an image.
+    var expandedOverride: Bool? = nil
+    @AppStorage("modelsExpanded") private var storedExpanded = false
+
+    private var expanded: Bool { expandedOverride ?? storedExpanded }
 
     var body: some View {
         let models = summary.byModel.sorted { $0.value.cost > $1.value.cost }
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            if models.isEmpty {
-                Text("Noch keine Nutzung.").font(.callout).foregroundStyle(.secondary)
-            }
-            ForEach(models, id: \.key) { model, usage in
-                HStack {
-                    Text(Format.modelName(model) + (usage.estimated ? " *" : ""))
-                    Spacer()
-                    Text(Format.tokens(usage.tokens.total)).foregroundStyle(.secondary)
-                    Text(Format.cost(usage.cost)).frame(width: 72, alignment: .trailing)
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                storedExpanded = !expanded
+            } label: {
+                HStack(spacing: 4) {
+                    SectionHeader(text: "Models")
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                    Spacer(minLength: 4)
+                    // Always there, so the header keeps its height; open, the rows say it better.
+                    Text(Self.digest(models.map(\.key)))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .opacity(expanded ? 0 : 1)
                 }
-                .font(.callout)
-                .monospacedDigit()
-                .help("Input \(Format.tokens(usage.tokens.input)) · Output \(Format.tokens(usage.tokens.output)) · Cache-Write \(Format.tokens(usage.tokens.cacheWrite5m + usage.tokens.cacheWrite1h)) · Cache-Read \(Format.tokens(usage.tokens.cacheRead))")
+                // Makes the empty stretch between the two texts part of the click target.
+                .contentShape(Rectangle())
             }
-            if summary.hasEstimatedPrices {
-                Text("* Preis unbekannt, nach Modellfamilie geschätzt")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            .buttonStyle(.plain)
+            // Keeps the header where it is while the rows below fade.
+            .zIndex(1)
+            .accessibilityLabel("Models")
+            .accessibilityValue(expanded ? "expanded" : "collapsed, \(Self.digest(models.map(\.key)))")
+            if expanded {
+                // One group, so the rows fade as one while the menu grows or shrinks over them.
+                VStack(alignment: .leading, spacing: 4) {
+                    if models.isEmpty {
+                        Text("No usage yet").foregroundStyle(.secondary)
+                    }
+                    ForEach(models, id: \.key) { model, usage in
+                        HStack {
+                            Text(Format.modelName(model) + (usage.estimated ? " *" : ""))
+                            Spacer()
+                            Text(Format.tokens(usage.tokens.total)).foregroundStyle(.secondary)
+                            Text(Format.cost(usage.cost)).frame(width: 64, alignment: .trailing)
+                        }
+                        .monospacedDigit()
+                    }
+                    if summary.hasEstimatedPrices {
+                        Text("* Price estimated from model family")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .transition(.opacity)
             }
         }
+        .animation(.easeInOut(duration: Layout.disclosureDuration), value: expanded)
+    }
+
+    /// The most expensive model and how many more there are: "Fable 5.2 +2".
+    private static func digest(_ ids: [String]) -> String {
+        guard let first = ids.first else { return "No usage yet" }
+        return Format.modelName(first) + (ids.count > 1 ? " +\(ids.count - 1)" : "")
     }
 }

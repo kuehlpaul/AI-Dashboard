@@ -1,51 +1,66 @@
 # Odo
 
-Menüleisten-App für macOS, die die eigene Claude-Code-Nutzung zusammenfasst.
+A macOS menu bar app that summarizes your own Claude Code usage.
 
-- **Menüleiste:** Anteil des 5-Stunden-Fensters, der verbraucht ist.
-- **Popover:** oben immer 5-Stunden-Fenster und Wochenlimit mit Reset-Zeit; Werte, die älter als 30 Minuten sind, erscheinen grau. Darunter der Umschalter „Tag | Woche | Monat": für den gewählten Zeitraum groß der API-Gegenwert in $, darunter Tokens und Laufzeit, ein Balken pro Stunde (Tag) oder pro Tag (Woche Mo–So, Monat) mit beschriftetem Spitzenwert und die Aufteilung nach Modell; im Monat zusätzlich der Vergleich mit dem Abo-Preis. Unten stehen „Einstellungen …" und „Odo beenden" als Menüzeilen. Tastatur: ←/→ wechseln den Zeitraum, ⌘, öffnet die Einstellungen, ⌘Q beendet.
-- **Einstellungen:** eigenes Fenster mit „Beim Anmelden starten" und dem Abo-Preis für den Monatsvergleich.
+- **Menu bar:** the share of the 5-hour window that is used up.
+- **Popover:** a system menu. At the top, always the weekly limit and the 5-hour window with their reset time; values older than 30 minutes appear gray, with their age. Below that the "Day | Week | Month" switcher: for the chosen period the API equivalent in $ as the big number (without a label), one bar per hour (day) or per day (week Mon–Sun, month) with a labelled peak, below it gray tiles for tokens and runtime (in the month view also the multiple of the subscription price), and the breakdown by model as a collapsible list: closed it names the most expensive model, a click on "Models" opens it. At the bottom the menu commands "Settings…" (⌘,) and "Quit Odo" (⌘Q).
+- **Settings:** a window of its own with "Launch at login" and the subscription price for the monthly comparison.
 
-## Bauen und starten
+The interface is English whatever the system language. Numbers and times follow the region set in System Settings (decimal separator, 24-hour clock).
 
-Braucht nur die Command Line Tools (kein Xcode), macOS 14 oder neuer.
+## Install
 
-```sh
-./scripts/bundle.sh --install   # baut, ersetzt ~/Applications/Odo.app und startet es
-./scripts/test.sh               # Tests
-```
+Needs macOS 14 or later, on Apple Silicon or Intel.
 
-`--install` beendet die laufende App zuerst. Ohne die Option bleibt das Bundle unter `build/Odo.app` liegen und wird nicht gestartet. „Beim Anmelden starten" in den Einstellungen der installierten App setzen, nicht in einer Kopie aus `build/`.
+1. Download `Odo-<version>.zip` from the [latest release](https://github.com/kuehlpaul/AI-Dashboard/releases/latest) and unzip it.
+2. Move `Odo.app` to your Applications folder and open it.
+3. The first time, macOS says it cannot check the app for malicious software: Odo is not signed with an Apple developer certificate. Click "Done", open System Settings → Privacy & Security, scroll down to "Odo was blocked…" and click "Open Anyway". This is needed only once.
+   Or in the terminal: `xattr -dr com.apple.quarantine /Applications/Odo.app`
+4. For the 5-hour window and the weekly limit, set up the status line bridge (see [below](#where-the-numbers-come-from)). Without it Odo shows only what it reads from the logs.
 
-Zum Prüfen ohne Menüleiste:
+## Build and run
 
-```sh
-~/Applications/Odo.app/Contents/MacOS/Odo --dump             # Zahlen im Terminal
-~/Applications/Odo.app/Contents/MacOS/Odo --render out.png   # Popover als Bild; --period day|week|month, --scheme light|dark
-~/Applications/Odo.app/Contents/MacOS/Odo --login-item status # „Beim Anmelden starten": status, on oder off
-```
-
-## Woher die Zahlen kommen
-
-**Tokens, Spend, Runtime** stammen aus den Transkripten unter `~/.claude/projects/**/*.jsonl`. Die App liest sie lokal und schickt nichts ins Netz.
-
-- Beim Start liest sie alle Dateien, die in den letzten 35 Tagen geändert wurden, danach nur noch, was neu angehängt wird. Bei 2 GB dauert das 5 bis 10 Sekunden im Hintergrund und braucht kurz rund 80 MB Speicher (so viel wie die längste Log-Zeile, hier 42 MB, mal zwei); danach sind es rund 23 MB. Einen Cache auf der Platte gibt es bewusst nicht: Die Logs sind die einzige Quelle, es kann nichts veralten.
-- Eine Nachricht steht mehrfach im Log (eine Zeile pro Content-Block) und wird bei fortgesetzten Sessions in neue Dateien kopiert. Gezählt wird sie einmal, über `message.id` + `requestId`.
-- **Spend** ist der API-Gegenwert: Tokens × Listenpreis des Modells (`Sources/OdoCore/Pricing.swift`, Stand 11/2026). Bei einem Abo ist das kein echter Geldbetrag. Neue Modelle dort nachtragen; unbekannte werden nach Modellfamilie geschätzt und mit `*` markiert.
-- **Laufzeit** (Agent Runtime) wird pro Turn gemessen, von deiner Nachricht bis zum letzten Event vor der nächsten. Schreibt Claude Code für den Turn einen `turn_duration`-Eintrag, gilt dieser Wert. Das tut es nur für etwa ein Drittel der Turns (vor allem im Terminal; VS Code, SDK und abgebrochene Turns haben keinen), für den Rest zählt die gemessene Spanne. Pausen über 10 Minuten innerhalb eines Turns zählen nicht, Wartezeit auf eine Freigabe schon. Subagents laufen parallel und stehen getrennt daneben.
-
-**5-Stunden-Fenster und Wochenlimit** stehen nicht in den Logs. Claude Code übergibt sie seinem Statusline-Befehl ([Doku](https://code.claude.com/docs/en/statusline.md)). Dafür gibt es eine kleine Brücke:
-
-- `scripts/odo-statusline.sh` schreibt die Statusline-Daten nach `~/Library/Application Support/Odo/statusline.json` und gibt selbst nichts aus. Eingaben ohne `rate_limits` ignoriert es.
-- Laufen mehrere Sessions, merkt sich die App pro Fenster den neuesten Stand: Das spätere Reset gewinnt, bei gleichem Reset der höhere Wert.
-
-Einrichten (einmal pro Rechner):
+Needs only the Command Line Tools (no Xcode), macOS 14 or later.
 
 ```sh
-cp scripts/odo-statusline.sh ~/.claude/odo-statusline.sh
+./scripts/bundle.sh --install   # builds, replaces ~/Applications/Odo.app and starts it
+./scripts/test.sh               # tests
+./scripts/release.sh            # the download: build/Odo-<version>.zip, for Apple Silicon and Intel
 ```
 
-Dann in `~/.claude/settings.json` eintragen. Die Statusline-Stelle gibt es nur einmal; wer dort schon einen eigenen Befehl hat, muss ihn mit diesem zusammenführen.
+`--install` quits the running app first. Without the option the bundle stays in `build/Odo.app` and is not started. Set "Launch at login" in the settings of the installed app, not in a copy from `build/`.
+
+To check without the menu bar:
+
+```sh
+~/Applications/Odo.app/Contents/MacOS/Odo --dump             # numbers in the terminal
+~/Applications/Odo.app/Contents/MacOS/Odo --render out.png   # popover content (without the menu commands) as an image; --period day|week|month, --scheme light|dark, --models open|closed
+~/Applications/Odo.app/Contents/MacOS/Odo --login-item status # "Launch at login": status, on or off
+```
+
+## Where the numbers come from
+
+**Tokens, spend, runtime** come from the transcripts under `~/.claude/projects/**/*.jsonl`. The app reads them locally and sends nothing over the network.
+
+- At launch it reads every file changed in the last 35 days, after that only what gets appended. With 2 GB this takes 5 to 10 seconds in the background and briefly needs around 80 MB of memory (as much as the longest log line, here 42 MB, times two); after that it is around 23 MB. There is deliberately no cache on disk: the logs are the only source, so nothing can go stale.
+- A message appears several times in the log (one line per content block) and is copied into new files when a session is resumed. It is counted once, by `message.id` + `requestId`.
+- **Spend** is the API equivalent: tokens × the model's list price (`Sources/OdoCore/Pricing.swift`, as of 11/2026). On a subscription this is not a real amount of money. Add new models there; unknown ones are estimated from their model family and marked with `*`.
+- **Runtime** (agent runtime) is measured per turn, from your message to the last event before the next one. If Claude Code writes a `turn_duration` entry for the turn, that value is used. It does so for only about a third of the turns (mostly in the terminal; VS Code, the SDK and aborted turns have none); for the rest the measured span counts. Pauses of more than 10 minutes within a turn do not count, time spent waiting for an approval does. Subagents run in parallel and are not included; only `--dump` shows their time.
+
+**The 5-hour window and the weekly limit** are not in the logs. Claude Code passes them to its status line command ([docs](https://code.claude.com/docs/en/statusline.md)). A small bridge takes care of that:
+
+- `scripts/odo-statusline.sh` writes the status line data to `~/Library/Application Support/Odo/statusline.json` and prints nothing itself. It ignores input without `rate_limits`.
+- When several sessions are running, the app keeps the newest state per window: the later reset wins, and with the same reset the higher value.
+
+Set up (once per machine):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kuehlpaul/AI-Dashboard/main/scripts/odo-statusline.sh -o ~/.claude/odo-statusline.sh
+```
+
+(From a clone: `cp scripts/odo-statusline.sh ~/.claude/odo-statusline.sh`.)
+
+Then add this to `~/.claude/settings.json`. There is only one status line slot; if you already have a command of your own there, you have to combine it with this one.
 
 ```json
 "statusLine": {
@@ -54,4 +69,4 @@ Dann in `~/.claude/settings.json` eintragen. Die Statusline-Stelle gibt es nur e
 }
 ```
 
-Der Wert ändert sich deshalb nur, wenn Claude Code antwortet. Verbrauch über claude.ai oder ein anderes Gerät taucht erst mit der nächsten Claude-Code-Antwort auf. Ohne Brücke zeigt die Menüleiste den lokalen API-Gegenwert der letzten fünf Stunden.
+That is why the value only changes when Claude Code answers. Usage through claude.ai or another device shows up only with the next Claude Code answer. Without the bridge the menu bar shows the local API equivalent of the last five hours.

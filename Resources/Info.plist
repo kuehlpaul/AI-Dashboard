@@ -6,6 +6,8 @@
     <string>Odo</string>
     <key>CFBundleDisplayName</key>
     <string>Odo</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
     <key>CFBundleIdentifier</key>
     <string>local.odo</string>
     <key>CFBundleExecutable</key>

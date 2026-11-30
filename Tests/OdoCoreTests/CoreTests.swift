@@ -308,10 +308,10 @@ private func totals(_ scanner: LogScanner) -> (tokens: TokenCounts, cost: Double
 }
 
 @Test(arguments: [
-    (0, "0"), (999, "999"), (1000, "1 Tsd."), (43_700_000, "43,7 Mio."), (3_750_000_000, "3,75 Mrd."),
+    (0, "0"), (999, "999"), (1000, "1K"), (43_700_000, "43.7M"), (3_750_000_000, "3.75B"),
 ])
 func tokenCountsAreShortened(value: Int, expected: String) {
-    #expect(Format.tokens(value, locale: Locale(identifier: "de_DE")) == expected)
+    #expect(Format.tokens(value, locale: Locale(identifier: "en_US")) == expected)
 }
 
 @Test func amountsDurationsAndModelNamesAreFormatted() {
@@ -323,14 +323,14 @@ func tokenCountsAreShortened(value: Int, expected: String) {
     #expect(Format.duration(seconds: 60 * 60) == "1 h 0 min")
     #expect(Format.duration(ms: 8_040_000) == "2 h 14 min")
     #expect(Format.duration(seconds: -5) == "0 min")
-    #expect(Format.percent(17.6) == "18 %")
+    #expect(Format.percent(17.6) == "18%")
     #expect(Format.modelName("claude-opus-5-5") == "Opus 5.5")
     #expect(Format.modelName("claude-sonnet-4-6-20260101") == "Sonnet 4.6")
     #expect(Format.modelName("claude-haiku-5") == "Haiku 5")
     #expect(Format.modelName("gpt") == "Gpt")
     let now = Date(timeIntervalSince1970: 10_000)
-    #expect(Format.ago(now.addingTimeInterval(-30), now: now) == "gerade eben")
-    #expect(Format.ago(now.addingTimeInterval(-180), now: now) == "vor 3 min")
+    #expect(Format.ago(now.addingTimeInterval(-30), now: now) == "just now")
+    #expect(Format.ago(now.addingTimeInterval(-180), now: now) == "3 min ago")
 }
 
 

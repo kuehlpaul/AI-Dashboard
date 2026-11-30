@@ -5,13 +5,14 @@ import SwiftUI
 /// Draws the popover into a PNG, so the layout can be checked without opening the menu.
 @MainActor
 enum PopoverRenderer {
-    static func write(snapshot: Snapshot, limits: Limits?, period: Period? = nil, scheme: ColorScheme = .dark, logsFound: Bool = true, to url: URL) -> Bool {
+    static func write(snapshot: Snapshot, limits: Limits?, period: Period? = nil, modelsExpanded: Bool? = nil, scheme: ColorScheme = .dark, logsFound: Bool = true, to url: URL) -> Bool {
         let store = UsageStore(snapshot: snapshot, limits: limits, logsFound: logsFound)
         // The view is hosted in a real window that never comes on screen: system controls
         // (the segmented picker) are AppKit views, which `ImageRenderer` leaves out.
-        // The real popover sits on the menu material; here an opaque window color stands in.
+        // The image shows the part above the menu commands. The real one sits on the menu's
+        // material; here an opaque window color stands in.
         _ = NSApplication.shared
-        let view = PopoverView(store: store, periodOverride: period)
+        let view = PopoverView(store: store, periodOverride: period, modelsExpandedOverride: modelsExpanded)
             .background(Color(nsColor: .windowBackgroundColor))
         let host = NSHostingView(rootView: view)
         let window = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
