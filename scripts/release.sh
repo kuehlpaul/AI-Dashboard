@@ -15,5 +15,11 @@ rm -f "$zip"
 # ditto keeps the bundle's signature and attributes intact, unlike zip.
 ditto -c -k --keepParent build/Odo.app "$zip"
 rm -rf build/Odo.app
+sha=$(shasum -a 256 "$zip" | cut -d' ' -f1)
 echo "Done: $zip"
-shasum -a 256 "$zip"
+echo
+echo "Next:"
+echo "  gh release create v$version $zip --title \"Odo $version\""
+echo "  then in kuehlpaul/homebrew-tap, Casks/odo.rb:"
+echo "    version \"$version\""
+echo "    sha256 \"$sha\""

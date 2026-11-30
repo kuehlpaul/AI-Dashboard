@@ -12,6 +12,16 @@ The interface is English whatever the system language. Numbers and times follow 
 
 Needs macOS 14 or later, on Apple Silicon or Intel.
 
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask kuehlpaul/tap/odo
+```
+
+Then open Odo from the Applications folder and allow it once as in step 3 below. Update with `brew upgrade --cask odo`.
+
+Or by hand:
+
 1. Download `Odo-<version>.zip` from the [latest release](https://github.com/kuehlpaul/AI-Dashboard/releases/latest) and unzip it.
 2. Move `Odo.app` to your Applications folder and open it.
 3. The first time, macOS says it cannot check the app for malicious software: Odo is not signed with an Apple developer certificate. Click "Done", open System Settings → Privacy & Security, scroll down to "Odo was blocked…" and click "Open Anyway". This is needed only once.
