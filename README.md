@@ -12,21 +12,16 @@ The interface is English whatever the system language. Numbers and times follow 
 
 Needs macOS 14 or later, on Apple Silicon or Intel.
 
-With [Homebrew](https://brew.sh):
-
-```sh
-brew install --cask kuehlpaul/tap/odo
-```
-
-Then open Odo from the Applications folder and allow it once as in step 3 below. Update with `brew upgrade --cask odo`.
-
-Or by hand:
-
-1. Download `Odo-<version>.zip` from the [latest release](https://github.com/kuehlpaul/AI-Dashboard/releases/latest) and unzip it.
-2. Move `Odo.app` to your Applications folder and open it.
-3. The first time, macOS says it cannot check the app for malicious software: Odo is not signed with an Apple developer certificate. Click "Done", open System Settings → Privacy & Security, scroll down to "Odo was blocked…" and click "Open Anyway". This is needed only once.
+1. Install Odo, either way:
+   - **With [Homebrew](https://brew.sh)** (recommended, easy to update):
+     ```sh
+     brew install --cask kuehlpaul/tap/odo
+     ```
+     Update later with `brew upgrade --cask odo`, remove with `brew uninstall --cask odo`.
+   - **By hand:** download `Odo-<version>.dmg` from the [latest release](https://github.com/kuehlpaul/AI-Dashboard/releases/latest), open it and drag Odo onto the Applications folder in the window that appears.
+2. Open Odo from the Applications folder. The first time, macOS says it cannot check the app for malicious software: Odo is not signed with an Apple developer certificate. Click "Done", open System Settings → Privacy & Security, scroll down to "Odo was blocked…" and click "Open Anyway". This is needed only once.
    Or in the terminal: `xattr -dr com.apple.quarantine /Applications/Odo.app`
-4. For the 5-hour window and the weekly limit, set up the status line bridge (see [below](#where-the-numbers-come-from)). Without it Odo shows only what it reads from the logs.
+3. For the 5-hour window and the weekly limit, set up the status line bridge (see [below](#where-the-numbers-come-from)). Without it Odo shows only what it reads from the logs.
 
 ## Build and run
 
@@ -35,8 +30,11 @@ Needs only the Command Line Tools (no Xcode), macOS 14 or later.
 ```sh
 ./scripts/bundle.sh --install   # builds, replaces ~/Applications/Odo.app and starts it
 ./scripts/test.sh               # tests
-./scripts/release.sh            # the download: build/Odo-<version>.zip, for Apple Silicon and Intel
+./scripts/release.sh            # the download: build/Odo-<version>.dmg, for Apple Silicon and Intel
+./scripts/make-icon.sh          # redraws Resources/AppIcon.icns from scripts/make-icon.swift
 ```
+
+The DMG window (title, arrow to Applications, first-launch note) is drawn by `scripts/make-dmg-background.swift`; `scripts/make-dmg.sh` lays it out through Finder, so the first release build may ask to let the terminal control Finder.
 
 `--install` quits the running app first. Without the option the bundle stays in `build/Odo.app` and is not started. Set "Launch at login" in the settings of the installed app, not in a copy from `build/`.
 
