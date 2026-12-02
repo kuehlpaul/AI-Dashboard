@@ -1,6 +1,6 @@
 #!/bin/sh
 # Wraps build/Odo.app into a DMG whose window shows Odo, an arrow and the
-# Applications folder, plus how to get past the first-launch block.
+# Applications folder.
 # Usage: scripts/make-dmg.sh <out.dmg>
 #
 # Finder lays out the window via AppleScript, so the first run may ask to let
@@ -42,7 +42,7 @@ hdiutil create -quiet -srcfolder "$tmp/src" -volname "$volname" -fs HFS+ \
   -format UDRW -size 60m "$tmp/rw.dmg"
 mnt="/Volumes/$volname"
 hdiutil attach -quiet -readwrite -noverify -noautoopen "$tmp/rw.dmg"
-# The window is 640×420 points; the positions match make-dmg-background.swift.
+# The window is 640×300 points; the positions match make-dmg-background.swift.
 osascript <<EOF
 tell application "Finder"
   tell disk "$volname"
@@ -50,8 +50,8 @@ tell application "Finder"
     set current view of container window to icon view
     set toolbar visible of container window to false
     set statusbar visible of container window to false
-    -- 420 points of content plus the 28-point title bar.
-    set bounds of container window to {200, 120, 840, 568}
+    -- 300 points of content plus the 28-point title bar.
+    set bounds of container window to {200, 120, 840, 448}
     set opts to the icon view options of container window
     set arrangement of opts to not arranged
     set icon size of opts to 112
@@ -61,7 +61,7 @@ tell application "Finder"
     set position of item "Applications" of container window to {470, 170}
     -- Out of sight for anyone who has Finder show hidden files.
     repeat with n in {".background", ".fseventsd", ".VolumeIcon.icns"}
-      if exists item n of container window then set position of item n of container window to {320, 700}
+      if exists item n of container window then set position of item n of container window to {320, 600}
     end repeat
     update without registering applications
     delay 1

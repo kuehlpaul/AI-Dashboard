@@ -1,12 +1,12 @@
-// Draws the background of the DMG window: a title, an arrow from the app to the
-// Applications folder, and how to get past the first-launch block.
+// Draws the background of the DMG window: a title and an arrow from the app to
+// the Applications folder.
 // Usage: swift make-dmg-background.swift <out.png> <scale>
-// The window is 640×420 points; make-dmg.sh places the icons to match.
+// The window is 640×300 points; make-dmg.sh places the icons to match.
 import AppKit
 
 let out = CommandLine.arguments[1]
 let scale = CGFloat(Double(CommandLine.arguments[2])!)
-let w: CGFloat = 640, h: CGFloat = 420
+let w: CGFloat = 640, h: CGFloat = 300
 
 let rep = NSBitmapImageRep(
     bitmapDataPlanes: nil, pixelsWide: Int(w * scale), pixelsHigh: Int(h * scale),
@@ -50,22 +50,6 @@ ctx.addLine(to: CGPoint(x: 362, y: 157))
 ctx.addLine(to: CGPoint(x: 362, y: 183))
 ctx.closePath()
 ctx.fillPath()
-
-// First launch: the app is signed ad hoc only, so Gatekeeper blocks it once.
-let box = NSRect(x: 40, y: 286, width: w - 80, height: 104)
-NSColor.white.setFill()
-NSBezierPath(roundedRect: box, xRadius: 12, yRadius: 12).fill()
-NSColor(white: 0, alpha: 0.08).setStroke()
-NSBezierPath(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), xRadius: 12, yRadius: 12).stroke()
-
-text("First launch", NSRect(x: 60, y: 300, width: box.width - 40, height: 20),
-     size: 13, weight: .semibold, align: .left)
-text("""
-    Odo is not signed with an Apple developer certificate, so macOS blocks it once.
-    Click “Done”, open System Settings → Privacy & Security, scroll down
-    and click “Open Anyway” next to “Odo was blocked”.
-    """,
-     NSRect(x: 60, y: 322, width: box.width - 40, height: 64), size: 12, color: muted, align: .left)
 
 NSGraphicsContext.current = nil
 rep.size = NSSize(width: w, height: h)  // marks the 2× file as 144 dpi

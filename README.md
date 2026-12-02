@@ -8,7 +8,7 @@
 
 Odo is a small macOS menu bar app that shows how much of your [Claude Code](https://code.claude.com/docs) limits you have used and what your usage would cost at API prices, by day, week and month. It reads the logs Claude Code already writes on your Mac and sends nothing anywhere.
 
-[![Latest release](https://img.shields.io/github/v/release/kuehlpaul/AI-Dashboard?label=release)](https://github.com/kuehlpaul/AI-Dashboard/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/kuehlpaul/odo?label=release)](https://github.com/kuehlpaul/odo/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)](#install)
 [![Swift](https://img.shields.io/badge/Swift-5.10-F05138?logo=swift&logoColor=white)](https://www.swift.org)
@@ -52,17 +52,13 @@ brew install --cask kuehlpaul/tap/odo
 
 Update later with `brew upgrade --cask odo`, remove with `brew uninstall --cask odo`.
 
-**Or by hand:** download `Odo-<version>.dmg` from the [latest release](https://github.com/kuehlpaul/AI-Dashboard/releases/latest), open it and drag Odo onto the Applications folder.
+**Or by hand:** download `Odo-<version>.dmg` from the [latest release](https://github.com/kuehlpaul/odo/releases/latest), open it and drag Odo onto the Applications folder.
 
-<img src="docs/assets/dmg-window.png" width="480" alt="The DMG window: drag Odo to Applications, with a note on the first launch">
+<img src="docs/assets/dmg-window.png" width="480" alt="The DMG window: drag Odo to Applications">
 
-### 2. Open it the first time
+Odo is signed with an Apple Developer ID and notarized by Apple, so it opens like any other app. Open it from the Applications folder; it appears in the menu bar.
 
-Open Odo from the Applications folder. Odo is not signed with an Apple developer certificate yet, so the first time macOS says it cannot check the app for malicious software. Click "Done", open System Settings → Privacy & Security, scroll down to "Odo was blocked…" and click "Open Anyway". This is needed only once.
-
-Or in the terminal: `xattr -dr com.apple.quarantine /Applications/Odo.app`
-
-### 3. Connect the limits (optional)
+### 2. Connect the limits (optional)
 
 For the 5-hour window and the weekly limit, set up the status line bridge as described [below](#the-5-hour-window-and-the-weekly-limit). Without it, Odo shows only what it reads from the logs.
 
@@ -95,7 +91,7 @@ These are not in the logs. Claude Code passes them to its status line command ([
 Set up (once per machine):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kuehlpaul/AI-Dashboard/main/scripts/odo-statusline.sh -o ~/.claude/odo-statusline.sh
+curl -fsSL https://raw.githubusercontent.com/kuehlpaul/odo/main/scripts/odo-statusline.sh -o ~/.claude/odo-statusline.sh
 ```
 
 (From a clone: `cp scripts/odo-statusline.sh ~/.claude/odo-statusline.sh`.)
@@ -116,8 +112,8 @@ That is why the value only changes when Claude Code answers. Usage through claud
 Needs only the Command Line Tools (no Xcode), macOS 14 or later.
 
 ```sh
-git clone https://github.com/kuehlpaul/AI-Dashboard.git
-cd AI-Dashboard
+git clone https://github.com/kuehlpaul/odo.git
+cd odo
 ./scripts/bundle.sh --install   # builds, replaces ~/Applications/Odo.app and starts it
 ```
 
@@ -127,8 +123,10 @@ cd AI-Dashboard
 |---|---|
 | `./scripts/bundle.sh [--install] [--universal]` | Builds `build/Odo.app`; `--install` moves it to `~/Applications` and starts it |
 | `./scripts/test.sh` | Runs the tests |
-| `./scripts/release.sh` | The download: `build/Odo-<version>.dmg`, for Apple Silicon and Intel |
+| `./scripts/release.sh` | The download: `build/Odo-<version>.dmg`, for Apple Silicon and Intel, signed and notarized |
 | `./scripts/make-icon.sh` | Redraws `Resources/AppIcon.icns` from `scripts/make-icon.swift` |
+
+`release.sh` needs a "Developer ID Application" certificate in the keychain and notary credentials saved with `xcrun notarytool store-credentials "odo-notary"`; the top of the script says how. `bundle.sh` signs ad hoc and needs neither.
 
 The DMG window is drawn by `scripts/make-dmg-background.swift`; `scripts/make-dmg.sh` lays it out through Finder, so the first release build may ask to let the terminal control Finder.
 
